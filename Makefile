@@ -1,6 +1,5 @@
 .DEFAULT_GOAL := help
 UV := cd backend && uv run
-export TRACEPILOT_VALIDATION_MODE
 
 .PHONY: help
 help: ## Show the available commands
@@ -10,7 +9,7 @@ help: ## Show the available commands
 up: ## Start the local demo on http://localhost:3000
 	docker compose up --build --detach --wait
 
-up-validation: TRACEPILOT_VALIDATION_MODE = docker
+up-validation: export TRACEPILOT_VALIDATION_MODE = docker
 up-validation: sandbox ## Like up, and execute patches in sandboxes (read docs/SECURITY.md first)
 	docker compose --profile validation up --build --detach --wait
 
