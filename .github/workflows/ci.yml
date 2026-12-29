@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# No job has provider credentials: everything runs with the rule-based provider.
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tracepilot
+          POSTGRES_PASSWORD: tracepilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tracepilot" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: pipx install uv==0.11.32
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv sync --frozen
+        working-directory: demo/freightflow
+      - name: Lint and type-check
+        run: uv run ruff check . && uv run ruff format --check . && uv run mypy
+        working-directory: backend
+      - name: Migrations match the models and can be reverted
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+        working-directory: backend
+      - name: Committed OpenAPI schema is current
+        run: uv run python -m tracepilot.api.openapi | diff ../frontend/openapi.json -
+        working-directory: backend
+      - run: make sandbox
+      - run: make test-demo
+      - run: make test-backend
+      - run: make eval-check
+      - name: Known vulnerabilities in dependencies
+        run: |
+          uv export --frozen --no-emit-project --no-dev --format requirements-txt > /tmp/requirements.txt
+          uvx pip-audit==2.9.0 --requirement /tmp/requirements.txt --disable-pip
+        working-directory: backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generated API types are current
+        run: npm run types && git diff --exit-code src/lib/schema.ts
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: cp .env.example .env
+      - run: make up
+      - run: make eval
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Journey in review-only mode
+        run: make e2e
+      - run: make up-validation
+      - name: Journey with sandbox validation
+        run: npx playwright test --grep "sandbox:"
+        working-directory: frontend
+      - if: failure()
+        run: docker compose --profile validation logs --no-color
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-report, path: frontend/playwright-report }

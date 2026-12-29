@@ -1,0 +1,112 @@
+# Local demo. Everything is bound to 127.0.0.1 because the demo users have well-known tokens.
+name: tracepilot
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+    target: app
+  image: tracepilot-backend:latest
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-backend-env: &backend-env
+  TRACEPILOT_DATABASE_URL: postgresql+psycopg://tracepilot:tracepilot@postgres:5432/tracepilot
+  TRACEPILOT_DEMO_MODE: "true"
+  TRACEPILOT_FREIGHTFLOW_URL: http://freightflow:8100
+  TRACEPILOT_GATEWAY_URL: http://mock-gateway:8200
+  TRACEPILOT_VALIDATION_MODE: ${TRACEPILOT_VALIDATION_MODE:-review_only}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tracepilot
+      POSTGRES_PASSWORD: tracepilot
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracepilot -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    environment: *backend-env
+    command: ["sh", "-c", "alembic upgrade head && python -m tracepilot.demo.seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  mock-gateway: &demo
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+    image: tracepilot-demo:latest
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["uvicorn", "--factory", "gateway:create_app", "--host", "0.0.0.0", "--port", "8200"]
+
+  freightflow:
+    <<: *demo
+    command: ["uvicorn", "--factory", "freightflow.app:create_app", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      FREIGHTFLOW_GATEWAY_URL: http://mock-gateway:8200
+
+  api:
+    <<: *backend
+    environment: *backend-env
+    # Provider credentials and limits. Only the api and the worker read this file.
+    env_file: &provider-env
+      - path: .env
+        required: false
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      freightflow: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *backend
+    environment: *backend-env
+    env_file: *provider-env
+    command: ["python", "-m", "tracepilot.jobs.worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Opt-in: `make up-validation`. Holds the Docker socket; see docs/SECURITY.md first.
+  validator:
+    profiles: [validation]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: validator
+    image: tracepilot-validator:latest
+    restart: unless-stopped
+    environment: *backend-env
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build: ./frontend
+    image: tracepilot-web:latest
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TRACEPILOT_API_URL: http://api:8000
+      TRACEPILOT_DEMO_MODE: "true"
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres-data:

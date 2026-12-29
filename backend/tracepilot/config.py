@@ -11,7 +11,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="TRACEPILOT_", extra="ignore")
+    # An empty variable means "not set"; otherwise an empty API key would count as configured.
+    model_config = SettingsConfigDict(
+        env_prefix="TRACEPILOT_", env_ignore_empty=True, extra="ignore"
+    )
 
     database_url: str = "postgresql+psycopg://tracepilot:tracepilot@localhost:5432/tracepilot"
     log_level: str = "INFO"
