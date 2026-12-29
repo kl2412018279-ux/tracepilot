@@ -94,6 +94,7 @@ class FailureCategory(StrEnum):
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     PROVIDER_REJECTED = "provider_rejected"
     PROVIDER_REFUSED = "provider_refused"
+    PROVIDER_NOT_CONFIGURED = "provider_not_configured"
     INVALID_MODEL_OUTPUT = "invalid_model_output"
     TOOL_FAILURES = "tool_failures"
     BUDGET_EXCEEDED = "budget_exceeded"

@@ -149,7 +149,7 @@ def upgrade() -> None:
     sa.Column('recommended_next_steps', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('clock_timestamp()'), nullable=False),
-    sa.CheckConstraint("failure_category IN ('provider_timeout', 'provider_rate_limited', 'provider_unavailable', 'provider_rejected', 'provider_refused', 'invalid_model_output', 'tool_failures', 'budget_exceeded', 'deadline_exceeded', 'worker_lost', 'internal_error')", name=op.f('ck_investigations_failure_category_valid')),
+    sa.CheckConstraint("failure_category IN ('provider_timeout', 'provider_rate_limited', 'provider_unavailable', 'provider_rejected', 'provider_refused', 'provider_not_configured', 'invalid_model_output', 'tool_failures', 'budget_exceeded', 'deadline_exceeded', 'worker_lost', 'internal_error')", name=op.f('ck_investigations_failure_category_valid')),
     sa.CheckConstraint("status IN ('received', 'collecting_evidence', 'analyzing', 'hypothesis_formed', 'insufficient_evidence', 'failed', 'timed_out', 'cancelled')", name=op.f('ck_investigations_status_valid')),
     sa.ForeignKeyConstraint(['incident_id'], ['incidents.id'], name=op.f('fk_investigations_incident_id'), ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['requested_by'], ['users.id'], name=op.f('fk_investigations_requested_by')),

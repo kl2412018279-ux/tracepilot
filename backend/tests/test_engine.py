@@ -5,6 +5,7 @@ import re
 from datetime import timedelta
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select, update
 
 from tests.conftest import incident_body
@@ -23,8 +24,8 @@ from tracepilot.providers.deterministic import DeterministicProvider
 def start(responder):
     """Create an incident and start an investigation; optionally with frozen telemetry."""
 
-    def run(snapshot=None):
-        incident = responder.post("/incidents", incident_body(), status=201)
+    def run(snapshot=None, incident=None):
+        incident = responder.post("/incidents", incident_body(**(incident or {})), status=201)
         if snapshot is not None:
             base = {"services": ["shipment-api"], "logs": [], "spans": [], "metrics": {}}
             with db.transaction() as session:
@@ -43,8 +44,8 @@ def start(responder):
 def outcome(responder, start, run_jobs):
     """Run one investigation with a scripted provider and return its trace."""
 
-    def run(provider, snapshot=None):
-        investigation_id = start(snapshot)
+    def run(provider, snapshot=None, incident=None):
+        investigation_id = start(snapshot, incident)
         run_jobs(provider=provider)
         return responder.get(f"/investigations/{investigation_id}")
 
@@ -300,6 +301,18 @@ def test_secrets_in_evidence_are_neither_stored_nor_sent(outcome):
         assert "hunter2" not in text
 
 
+def test_secrets_in_the_incident_report_are_not_sent(outcome):
+    with_secret = {
+        "title": "Fails with api_key=hunter2hunter2",
+        "description": "curl -H 'Authorization: Bearer abcdefghijklmnop123456'",
+    }
+    provider = ScriptedProvider(reply(ABSTAIN))
+    outcome(provider, incident=with_secret)
+    assert "[REDACTED]" in provider.requests[0].context
+    assert "hunter2" not in provider.requests[0].context
+    assert "abcdefghijklmnop" not in provider.requests[0].context
+
+
 def test_large_evidence_is_truncated_and_marked(outcome, settings):
     settings.max_evidence_chars = 1000
     files = {"big.py": "\n".join(f"line_{n} = {n}" for n in range(250))}
@@ -480,3 +493,28 @@ def test_cancelling_stops_a_running_investigation(responder, start, run_jobs):
     responder.post(f"/investigations/{investigation_id}/cancel", status=409)
     with db.transaction() as session:
         assert session.scalars(select(Job.status)).all() == [JobStatus.SUCCEEDED]
+
+
+# --- Provider identity ---
+
+
+def test_a_run_never_uses_another_model_than_the_recorded_one(responder, start, run_jobs, settings):
+    investigation_id = start()
+    with db.transaction() as session:
+        session.execute(update(Investigation).values(provider="anthropic", model="requested"))
+    settings.anthropic_api_key = SecretStr("unused")
+    settings.anthropic_model = "configured-later"
+    run_jobs()
+    trace = responder.get(f"/investigations/{investigation_id}")
+    assert trace["failure_category"] == "provider_not_configured"
+    assert "configured-later" in trace["failure_detail"]
+    assert trace["model_calls"] == []
+
+
+def test_a_provider_that_was_unconfigured_meanwhile_fails_at_once(responder, start, run_jobs):
+    investigation_id = start()
+    with db.transaction() as session:
+        session.execute(update(Investigation).values(provider="anthropic", model="requested"))
+    assert run_jobs() == 1
+    trace = responder.get(f"/investigations/{investigation_id}")
+    assert trace["failure_category"] == "provider_not_configured"

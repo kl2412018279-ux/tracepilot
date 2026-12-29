@@ -133,7 +133,7 @@ def list_scenarios(_: PrincipalDep, settings: SettingsDep) -> list[schemas.Scena
 def trigger_scenario(
     scenario_id: str, session: SessionDep, who: PrincipalDep, settings: SettingsDep
 ) -> schemas.IncidentOut:
-    """Cause a real failure in the synthetic FreightFlow app and report it as an incident."""
+    """Send real traffic to the synthetic FreightFlow app and report the result as an incident."""
     scenario = scenarios.SCENARIOS.get(scenario_id)
     if not settings.demo_mode or scenario is None:
         raise NotFound("scenario not found")

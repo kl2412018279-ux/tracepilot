@@ -664,6 +664,7 @@
           "provider_unavailable",
           "provider_rejected",
           "provider_refused",
+          "provider_not_configured",
           "invalid_model_output",
           "tool_failures",
           "budget_exceeded",
@@ -2921,7 +2922,7 @@
     },
     "/api/v1/demo/scenarios/{scenario_id}/trigger": {
       "post": {
-        "description": "Cause a real failure in the synthetic FreightFlow app and report it as an incident.",
+        "description": "Send real traffic to the synthetic FreightFlow app and report the result as an incident.",
         "operationId": "trigger_scenario_api_v1_demo_scenarios__scenario_id__trigger_post",
         "parameters": [
           {

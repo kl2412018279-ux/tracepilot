@@ -211,8 +211,9 @@ class InvestigationEngine:
             incident = investigation.incident
             context = {
                 "incident": {
-                    "title": incident.title,
-                    "description": incident.description,
+                    # People paste credentials into reports too.
+                    "title": sanitize.redact(incident.title)[0],
+                    "description": sanitize.redact(incident.description)[0],
                     "severity": incident.severity,
                     "service": incident.service.name,
                     "window_start": incident.window_start,

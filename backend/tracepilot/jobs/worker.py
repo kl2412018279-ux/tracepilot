@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from tracepilot import db
 from tracepilot.config import Settings, get_settings
 from tracepilot.enums import FailureCategory, JobKind, ValidationStatus
+from tracepilot.errors import Conflict
 from tracepilot.investigation import lifecycle
 from tracepilot.investigation.engine import InvestigationEngine
 from tracepilot.jobs import queue
@@ -27,6 +28,10 @@ from tracepilot.states import is_terminal
 from tracepilot.tools.environment import environment_for
 
 logger = logging.getLogger("tracepilot.worker")
+
+
+class ProviderChanged(Exception):
+    """Running would use another model than the one that was requested and recorded."""
 
 
 class Worker:
@@ -81,6 +86,8 @@ class Worker:
             with db.transaction() as session:
                 queue.complete(session, job)
             logger.info("job finished", extra=extra)
+        except ProviderChanged as exc:
+            self._give_up(job, FailureCategory.PROVIDER_NOT_CONFIGURED, str(exc))
         except LeaseLost:
             logger.warning("lease lost; another worker owns this job", extra=extra)
         except Exception as exc:
@@ -94,15 +101,15 @@ class Worker:
         with db.transaction() as session:
             if job.kind is JobKind.INVESTIGATION:
                 investigation = session.get_one(Investigation, job.subject_id)
-                provider_name = investigation.provider
+                requested = (investigation.provider, investigation.model)
             elif job.kind is JobKind.PATCH_GENERATION:
                 patch = session.get_one(PatchProposal, job.subject_id)
-                investigation, provider_name = patch.investigation, patch.provider
+                investigation, requested = patch.investigation, (patch.provider, patch.model)
             else:
                 run = session.get_one(ValidationRun, job.subject_id)
-                investigation, provider_name = run.patch.investigation, None
+                investigation, requested = run.patch.investigation, None
             environment = environment_for(investigation.incident, settings)
-        if provider_name is None:
+        if requested is None:
             if settings.validation_mode != "docker":
                 raise RuntimeError("validation job received while validation is disabled")
             sandbox = self._sandbox or DockerSandbox(
@@ -110,11 +117,20 @@ class Worker:
             )
             validate.PatchValidator(job, sandbox, environment).run()
             return
-        provider = self._provider or build_provider(provider_name, settings)
+        provider = self._provider or self._build(*requested)
         if job.kind is JobKind.INVESTIGATION:
             InvestigationEngine(job, provider, environment, settings).run()
         else:
             PatchGenerator(job, provider, environment, settings).run()
+
+    def _build(self, name: str, model: str) -> ModelProvider:
+        try:
+            provider = build_provider(name, self._settings)
+        except Conflict as exc:
+            raise ProviderChanged(exc.message) from exc
+        if provider.model != model:
+            raise ProviderChanged(f"{model} was requested but the worker uses {provider.model}")
+        return provider
 
     def _crashed(self, job: ClaimedJob, error: str) -> None:
         if job.attempts >= job.max_attempts:

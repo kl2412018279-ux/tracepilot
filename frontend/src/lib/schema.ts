@@ -100,7 +100,7 @@ export interface paths {
         put?: never;
         /**
          * Trigger Scenario
-         * @description Cause a real failure in the synthetic FreightFlow app and report it as an incident.
+         * @description Send real traffic to the synthetic FreightFlow app and report the result as an incident.
          */
         post: operations["trigger_scenario_api_v1_demo_scenarios__scenario_id__trigger_post"];
         delete?: never;
@@ -687,7 +687,7 @@ export interface components {
          * FailureCategory
          * @enum {string}
          */
-        FailureCategory: "provider_timeout" | "provider_rate_limited" | "provider_unavailable" | "provider_rejected" | "provider_refused" | "invalid_model_output" | "tool_failures" | "budget_exceeded" | "deadline_exceeded" | "worker_lost" | "internal_error";
+        FailureCategory: "provider_timeout" | "provider_rate_limited" | "provider_unavailable" | "provider_rejected" | "provider_refused" | "provider_not_configured" | "invalid_model_output" | "tool_failures" | "budget_exceeded" | "deadline_exceeded" | "worker_lost" | "internal_error";
         /** HealthOut */
         HealthOut: {
             /** Status */
