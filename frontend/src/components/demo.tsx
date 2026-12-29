@@ -20,7 +20,7 @@ export function DemoScenarios() {
   return (
     <Panel title="Demo incidents">
       <p className="mb-3 text-muted">
-        Each button causes a real failure in the synthetic FreightFlow app and opens the incident.
+        Each button sends real traffic to the synthetic FreightFlow app and opens an incident about it.
       </p>
       {trigger.isError && <ErrorNote error={trigger.error} />}
       <ul className="divide-y divide-line">

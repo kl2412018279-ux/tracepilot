@@ -18,7 +18,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
             </Link>{" "}
             {incident.is_synthetic && <Synthetic />}
           </td>
-          <td className="font-mono text-xs">{incident.service}</td>
+          <td className="font-mono text-xs whitespace-nowrap">{incident.service}</td>
           <td>
             <Status value={incident.severity} />
           </td>

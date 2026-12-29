@@ -1,5 +1,6 @@
 """The real sandbox. Skipped, visibly, where Docker or the image is missing."""
 
+import os
 import subprocess
 
 import pytest
@@ -20,7 +21,10 @@ def _image_available() -> bool:
 
 pytestmark = [
     pytest.mark.docker,
-    pytest.mark.skipif(not _image_available(), reason="needs Docker and `make sandbox`"),
+    # In CI the image must exist, so a missing one fails instead of being skipped.
+    pytest.mark.skipif(
+        not os.getenv("CI") and not _image_available(), reason="needs Docker and `make sandbox`"
+    ),
 ]
 
 

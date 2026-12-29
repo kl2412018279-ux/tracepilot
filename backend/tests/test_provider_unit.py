@@ -5,6 +5,7 @@ import json
 import httpx2
 import pytest
 
+from tracepilot.config import Settings
 from tracepilot.enums import FailureCategory
 from tracepilot.investigation.contracts import Findings
 from tracepilot.patching.contracts import PatchDraft
@@ -162,3 +163,9 @@ def test_schemas_only_use_supported_keywords():
 def test_schema_filter_keeps_properties_named_like_keywords():
     schema = strict_schema(Findings.model_json_schema())
     assert "title" in schema["$defs"]["HypothesisDraft"]["properties"]
+
+
+def test_empty_credentials_do_not_count_as_configured(monkeypatch):
+    monkeypatch.setenv("TRACEPILOT_ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("TRACEPILOT_ANTHROPIC_MODEL", "some-model")
+    assert Settings().anthropic_api_key is None

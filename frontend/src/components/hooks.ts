@@ -2,12 +2,19 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useEffect, useRef } from "react";
+
 import { api } from "@/lib/api";
 import type { Me, SettingsInfo } from "@/lib/types";
 
-/** `refreshWhile` keeps polling for as long as it returns true for the latest data. */
+/**
+ * `refreshWhile` keeps polling for as long as it returns true for the latest data. When it stops,
+ * related queries on the page, such as the audit trail, are reloaded once.
+ */
 export function useApi<T>(path: string, refreshWhile?: (data: T) => boolean) {
-  return useQuery({
+  const client = useQueryClient();
+  const wasPolling = useRef(false);
+  const query = useQuery({
     queryKey: [path],
     queryFn: () => api<T>(path),
     refetchInterval: (query) => {
@@ -15,6 +22,12 @@ export function useApi<T>(path: string, refreshWhile?: (data: T) => boolean) {
       return data !== undefined && refreshWhile?.(data) ? 1000 : false;
     },
   });
+  const polling = query.data !== undefined && Boolean(refreshWhile?.(query.data));
+  useEffect(() => {
+    if (wasPolling.current && !polling) void client.invalidateQueries();
+    wasPolling.current = polling;
+  }, [polling, client]);
+  return query;
 }
 
 /** Runs a change and then reloads everything on the page. */
