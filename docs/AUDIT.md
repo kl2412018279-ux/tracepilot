@@ -16,7 +16,7 @@ None open. None found.
 | Incident titles and descriptions went to the provider without redaction, although secrets in evidence were removed | **Fixed.** `test_secrets_in_the_incident_report_are_not_sent` |
 | If the configured model changed between request and execution, the worker called the new model while the investigation showed the old one | **Fixed.** The run fails instead. `test_a_run_never_uses_another_model_than_the_recorded_one` |
 | An empty API key in `.env` counted as configured | **Fixed.** `test_empty_credentials_do_not_count_as_configured` |
-| No AI model has ever run in this system. "AI-powered" is a design, not an observation | **Open.** Needs a key and a budget. Stated at the top of the README |
+| No AI model had ever run in this system. "AI-powered" was a design, not an observation | **Partly closed** after the review: a very small local model ran three cases and solved one. A baseline is still missing. Stated at the top of the README |
 
 ## 3. Medium findings
 
@@ -61,6 +61,7 @@ Run on the date above; details in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 ## 6. Partially implemented
 
 - **Anthropic provider:** complete in code, tested only against simulated HTTP.
+- **Ollama provider:** ran against a real server with one very small model, on three cases.
 - **Observability:** logs, correlation IDs, metrics and stored traces, but no OpenTelemetry.
 - **Investigating any system:** the interface exists, but only FreightFlow is connected.
 - **Accessibility:** semantic HTML and keyboard use were considered, not audited.

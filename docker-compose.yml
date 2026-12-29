@@ -10,12 +10,15 @@ x-backend: &backend
   restart: unless-stopped
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # Lets containers reach an Ollama server on the host.
+  extra_hosts: ["host.docker.internal:host-gateway"]
 
 x-backend-env: &backend-env
   TRACEPILOT_DATABASE_URL: postgresql+psycopg://tracepilot:tracepilot@postgres:5432/tracepilot
   TRACEPILOT_DEMO_MODE: "true"
   TRACEPILOT_FREIGHTFLOW_URL: http://freightflow:8100
   TRACEPILOT_GATEWAY_URL: http://mock-gateway:8200
+  TRACEPILOT_OLLAMA_URL: ${TRACEPILOT_OLLAMA_URL:-http://host.docker.internal:11434}
   TRACEPILOT_VALIDATION_MODE: ${TRACEPILOT_VALIDATION_MODE:-review_only}
 
 services:

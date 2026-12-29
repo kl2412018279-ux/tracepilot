@@ -78,6 +78,13 @@ def test_cost_is_computed_only_from_configured_prices(outcome, settings):
     assert trace["usage"]["cost_usd"] == pytest.approx((200 * 2 + 40 * 10) / 1e6)
 
 
+def test_prices_are_not_applied_to_a_free_provider(outcome, settings):
+    settings.price_input_per_mtok, settings.price_output_per_mtok = 10.0, 50.0
+    provider = ScriptedProvider(reply(ABSTAIN))
+    provider.billed = False
+    assert outcome(provider)["usage"]["cost_usd"] is None
+
+
 def test_invalid_structured_output_is_fed_back_then_corrected(outcome):
     provider = ScriptedProvider(
         reply(READ_PAYMENTS),

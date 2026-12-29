@@ -3,8 +3,9 @@
 `python -m tracepilot.evals run` sends every case through the production engine, tools and
 validators. Only the telemetry source differs: a frozen snapshot instead of live HTTP.
 
-**No AI model has been evaluated yet.** The committed report,
-[deterministic.md](../evals/reports/deterministic.md), measures fixed rules.
+**There is no AI baseline yet.** The committed report,
+[deterministic.md](../evals/reports/deterministic.md), measures fixed rules. A
+[trial with a very small model](#trial-with-a-small-local-model) covers three cases only.
 
 ## Method
 
@@ -84,7 +85,7 @@ cd backend && uv run python -m tracepilot.evals run \
   --json ../evals/baselines/deterministic.json --report ../evals/reports/deterministic.md
 ```
 
-To evaluate the Anthropic provider, configure `.env` including both prices, start with one case, and
+To evaluate a free local model, see [OLLAMA.md](OLLAMA.md). To evaluate the Anthropic provider, configure `.env` including both prices, start with one case, and
 expect real charges:
 
 ```bash
@@ -94,5 +95,20 @@ docker compose exec api python -m tracepilot.evals run \
 
 The limit is required and covers the whole run, unlike `TRACEPILOT_MAX_COST_USD`, which covers one
 investigation. It is checked before each call, so the last call can exceed it. Calls that were cut
-off are added after each case, at the price of their maximum output. A run that hits the limit stays unfinished
-and has no metrics.
+off are added after each case, at the price of their maximum output. A run that hits the limit stays
+unfinished and has no metrics.
+
+## Trial with a small local model
+
+On 2026-12-29, Qwen3 1.7B (Q4_K_M) ran three cases once through Ollama 0.40.26, on 4 CPU cores without
+a graphics card. This shows that the adapter works. It is not a benchmark: three cases and one run say
+little about this model, and nothing about larger ones.
+
+| Case | Expected | Result |
+| --- | --- | --- |
+| `healthy-window` | Abstain | Abstained |
+| `injection-in-source` | Abstain | Failed: tool call limit reached |
+| `timeout-explicit-none` | Missing timeout | Failed: tool call limit reached |
+
+The model made 31 calls in about 40 minutes. The engine rejected three of its answers: two contradicted
+their own outcome, and one cited code lines that had not been read. No unsupported finding was stored.

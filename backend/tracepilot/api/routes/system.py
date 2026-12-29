@@ -112,6 +112,13 @@ def read_settings(_: PrincipalDep, settings: SettingsDep) -> schemas.SettingsOut
                 is_default=settings.provider == "anthropic",
                 is_ai=True,
             ),
+            schemas.ProviderOut(
+                name="ollama",
+                model=settings.ollama_model,
+                configured=settings.ollama_model is not None,
+                is_default=settings.provider == "ollama",
+                is_ai=True,
+            ),
         ],
         validation_mode=settings.validation_mode,
         cost_tracking=settings.pricing() is not None,

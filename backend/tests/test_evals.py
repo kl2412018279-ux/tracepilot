@@ -144,7 +144,7 @@ def test_a_run_stops_at_its_own_cost_limit(dataset, settings, steps):
 
 def test_a_cost_limit_without_prices_is_refused(dataset, settings):
     with pytest.raises(ValueError, match="price"):
-        run_evaluation(dataset, DeterministicProvider(), settings, max_run_cost_usd=2.0)
+        run_evaluation(dataset, ScriptedProvider(), settings, max_run_cost_usd=2.0)
 
 
 def test_comparison_detects_regressions_in_the_right_direction():

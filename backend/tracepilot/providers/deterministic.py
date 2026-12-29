@@ -79,6 +79,7 @@ _MESSAGE = re.compile(r"^\S+ \S+ ((?:DEBUG|INFO|WARNING|ERROR) \S+ (.*?)) trace=
 
 class DeterministicProvider:
     name = "deterministic"
+    billed = False
     model = "rules-v1"
 
     def complete(self, request: ModelRequest) -> ModelResponse:

@@ -34,5 +34,5 @@ instead; each is skipped in the other mode.
 
 ## Not tested
 
-The live Anthropic API, load, several workers under sustained contention, browsers other than
+The live Anthropic API, a live Ollama server (tried by hand, not in CI), load, several workers under sustained contention, browsers other than
 Chromium, accessibility beyond semantic selectors, upgrades from older schema versions.

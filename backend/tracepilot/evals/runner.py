@@ -30,6 +30,7 @@ from tracepilot.models import (
     User,
 )
 from tracepilot.providers.base import ModelProvider
+from tracepilot.providers.ollama import OllamaProvider
 from tracepilot.providers.prompts import INVESTIGATION_SYSTEM, PROMPT_VERSION
 
 RUNNER = "Evaluation runner"
@@ -109,6 +110,8 @@ def run_evaluation(
     settings: Settings,
     max_run_cost_usd: float | None = None,
 ) -> uuid.UUID:
+    if max_run_cost_usd is not None and not provider.billed:
+        raise ValueError("this provider is free, so a cost limit could never trigger")
     if max_run_cost_usd is not None and settings.pricing() is None:
         raise ValueError("a cost limit needs both price settings, or it could never trigger")
     with db.transaction() as session:
@@ -124,7 +127,12 @@ def run_evaluation(
                 **{name: getattr(settings, name) for name in lifecycle.LIMITS},
                 "max_run_cost_usd": max_run_cost_usd,
                 "effort": settings.anthropic_effort if provider.name == "anthropic" else None,
-                "pricing_usd_per_mtok": settings.pricing(),
+                "pricing_usd_per_mtok": settings.pricing() if provider.billed else None,
+                **(
+                    {"model_digest": provider.digest(), "context_tokens": provider.context_tokens}
+                    if isinstance(provider, OllamaProvider)
+                    else {}
+                ),
                 "prompt_sha256": hashlib.sha256(INVESTIGATION_SYSTEM.encode()).hexdigest(),
             },
         )

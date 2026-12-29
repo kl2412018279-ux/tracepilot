@@ -50,6 +50,7 @@ def strict_schema(schema: Any, *, is_properties: bool = False) -> Any:
 
 class AnthropicProvider:
     name = "anthropic"
+    billed = True
 
     def __init__(
         self,

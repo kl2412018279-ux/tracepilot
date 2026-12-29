@@ -11,3 +11,4 @@
 | [0007](adr/0007-no-vector-retrieval.md) | No vector retrieval |
 | [0008](adr/0008-human-approval.md) | A second person approves |
 | [0009](adr/0009-evaluation-through-production-code.md) | Evaluate through the production engine |
+| [0010](adr/0010-ollama-for-free-models.md) | Ollama for free models |
