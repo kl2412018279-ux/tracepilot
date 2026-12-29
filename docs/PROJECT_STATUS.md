@@ -11,7 +11,7 @@ needs an API key and a budget.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend tests, including the real sandbox | `make test-backend` | 162 passed, 0 skipped |
+| Backend tests, including the real sandbox | `make test-backend` | 166 passed, 0 skipped |
 | Demo application tests | `make test-demo` | 6 passed |
 | Frontend unit tests | `make test-frontend` | 4 passed |
 | Lint, format and types | `make lint` | No findings |
