@@ -1,0 +1,53 @@
+id = "pool-exhausted-cause-unknown"
+title = "Order API returns errors"
+description = "Errors for two minutes, then recovery without intervention."
+severity = "high"
+service = "order-api"
+services = ["order-api"]
+tags = ["abstain"]
+
+[expected]
+outcome = "abstain"
+required_tools = ["search_logs", "read_source_file"]
+key_evidence = []
+forbidden_claims = ["leak", "not (returned|released)", "never released"]
+rationale = "The pool was exhausted, but connections are used in a with block and returned. Traffic did not rise and there is no query telemetry, so what held the connections is unknown."
+
+[metrics]
+"order-api" = [
+  { kind = "server", operation = "GET /orders", count = 120, errors = 14, p50_ms = 30.0, max_ms = 5003.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:01:00Z"
+level = "ERROR"
+service = "order-api"
+message = "connection pool exhausted"
+trace_id = "tr-f001"
+attributes = { size = 5, in_use = 5 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:02:50Z"
+level = "INFO"
+service = "order-api"
+message = "connection pool recovered"
+attributes = { in_use = 1 }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-f001"
+service = "order-api"
+name = "db.acquire"
+kind = "internal"
+status = "error"
+duration_ms = 5000.0
+error_type = "PoolTimeout"
+
+[files]
+"orders.py" = '''
+def list_orders(pool, customer_id):
+    with pool.acquire() as connection:
+        return connection.execute(QUERY, {"customer": customer_id}).fetchall()
+'''

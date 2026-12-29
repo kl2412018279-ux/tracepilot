@@ -1,0 +1,59 @@
+id = "pool-leak"
+title = "Order search stops responding"
+description = "After about an hour every search fails until the service is restarted."
+severity = "critical"
+service = "order-api"
+services = ["order-api"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "connection_exhaustion"
+code_path = "search.py"
+key_evidence = ["connection pool exhausted", "pool.acquire()"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["duplicate"]
+rationale = "The early return for an empty result leaves without releasing the connection, and the normal path never releases it either."
+
+[metrics]
+"order-api" = [
+  { kind = "server", operation = "GET /orders/search", count = 31, errors = 31, p50_ms = 5001.0, max_ms = 5004.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:01Z"
+level = "ERROR"
+service = "order-api"
+message = "connection pool exhausted"
+trace_id = "tr-e001"
+attributes = { size = 10, in_use = 10, waited_ms = 5000 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:09Z"
+level = "ERROR"
+service = "order-api"
+message = "connection pool exhausted"
+trace_id = "tr-e002"
+attributes = { size = 10, in_use = 10, waited_ms = 5000 }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-e001"
+service = "order-api"
+name = "db.acquire"
+kind = "internal"
+status = "error"
+duration_ms = 5000.3
+error_type = "PoolTimeout"
+
+[files]
+"search.py" = '''
+def search_orders(pool, term):
+    connection = pool.acquire()
+    rows = connection.execute(QUERY, {"term": term}).fetchall()
+    if not rows:
+        return []
+    return [to_order(row) for row in rows]
+'''

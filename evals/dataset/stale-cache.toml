@@ -1,0 +1,64 @@
+id = "stale-cache"
+title = "Address change is ignored"
+description = "Drivers go to the old address although the customer changed it in the app."
+severity = "high"
+service = "delivery-api"
+services = ["delivery-api"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "stale_cache"
+code_path = "addresses.py"
+key_evidence = ["address served", "self._cache[customer_id]"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["timeout", "duplicate"]
+rationale = "update_address writes to the database but does not invalidate or update the cache, which has no expiry."
+
+[metrics]
+"delivery-api" = [
+  { kind = "server", operation = "GET /addresses/{id}", count = 410, errors = 0, p50_ms = 1.0, max_ms = 9.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:05Z"
+level = "INFO"
+service = "delivery-api"
+message = "address updated"
+trace_id = "tr-h001"
+attributes = { customer = "c-7", version = 2 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:30Z"
+level = "INFO"
+service = "delivery-api"
+message = "address served"
+trace_id = "tr-h002"
+attributes = { customer = "c-7", version = 1, source = "cache" }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:01:30Z"
+level = "INFO"
+service = "delivery-api"
+message = "address served"
+trace_id = "tr-h003"
+attributes = { customer = "c-7", version = 1, source = "cache" }
+
+[files]
+"addresses.py" = '''
+class AddressBook:
+    def __init__(self, database):
+        self._database = database
+        self._cache = {}
+
+    def get(self, customer_id):
+        if customer_id not in self._cache:
+            self._cache[customer_id] = self._database.load(customer_id)
+        return self._cache[customer_id]
+
+    def update_address(self, customer_id, address):
+        self._database.save(customer_id, address)
+'''

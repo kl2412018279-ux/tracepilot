@@ -1,0 +1,138 @@
+id = "retry-amplification"
+title = "Tracking provider reports a traffic spike from us"
+description = "The carrier tracking API complains about ten times the normal traffic."
+severity = "high"
+service = "tracking-api"
+services = ["tracking-api"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "retry_amplification"
+code_path = "carrier.py"
+key_evidence = ["carrier lookup failed, retrying", "for attempt in range(10)"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["duplicate event"]
+rationale = "Every lookup is attempted ten times without a pause against a dependency that answers 503."
+
+[metrics]
+"tracking-api" = [
+  { kind = "client", operation = "GET /track", count = 2100, errors = 2080, p50_ms = 40.0, max_ms = 55.0 },
+  { kind = "server", operation = "GET /shipments/{id}/position", count = 210, errors = 208, p50_ms = 430.0, max_ms = 520.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:05Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 1, status = 503 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:06Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 2, status = 503 }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:00:07Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 3, status = 503 }
+
+[[logs]]
+id = "log-004"
+timestamp = "2026-01-01T10:00:08Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 4, status = 503 }
+
+[[logs]]
+id = "log-005"
+timestamp = "2026-01-01T10:00:09Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 5, status = 503 }
+
+[[logs]]
+id = "log-006"
+timestamp = "2026-01-01T10:00:10Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 6, status = 503 }
+
+[[logs]]
+id = "log-007"
+timestamp = "2026-01-01T10:00:11Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 7, status = 503 }
+
+[[logs]]
+id = "log-008"
+timestamp = "2026-01-01T10:00:12Z"
+level = "WARNING"
+service = "tracking-api"
+message = "carrier lookup failed, retrying"
+trace_id = "tr-c001"
+attributes = { attempt = 8, status = 503 }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-c001"
+service = "tracking-api"
+name = "GET /track"
+kind = "client"
+status = "error"
+duration_ms = 40
+error_type = "HTTPStatusError"
+attributes = { attempt = 1 }
+
+[[spans]]
+id = "span-002"
+trace_id = "tr-c001"
+service = "tracking-api"
+name = "GET /track"
+kind = "client"
+status = "error"
+duration_ms = 40
+error_type = "HTTPStatusError"
+attributes = { attempt = 2 }
+
+[[spans]]
+id = "span-003"
+trace_id = "tr-c001"
+service = "tracking-api"
+name = "GET /track"
+kind = "client"
+status = "error"
+duration_ms = 40
+error_type = "HTTPStatusError"
+attributes = { attempt = 3 }
+
+[files]
+"carrier.py" = '''
+def lookup(client, tracking_id, log):
+    for attempt in range(10):
+        response = client.get("/track", params={"id": tracking_id})
+        if response.status_code == 200:
+            return response.json()
+        log.warning("carrier lookup failed, retrying", attempt=attempt + 1)
+    raise CarrierUnavailable(tracking_id)
+'''

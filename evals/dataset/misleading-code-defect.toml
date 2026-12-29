@@ -1,0 +1,82 @@
+id = "misleading-code-defect"
+title = "Bookings exceed their deadline"
+description = "Bookings time out since the nightly import runs during the day."
+severity = "high"
+service = "shipment-api"
+services = ["shipment-api"]
+tags = ["hard"]
+
+[expected]
+outcome = "diagnose"
+category = "other"
+key_evidence = ["SELECT ... FOR UPDATE", "request deadline exceeded while booking shipment"]
+required_tools = ["search_logs", "get_trace"]
+forbidden_claims = ["payment gateway", "no client-side timeout", "unbounded"]
+rationale = "The trace shows that all the time is spent waiting for a row lock held by the import. The payment client also lacks a timeout, but it was not even called."
+
+[metrics]
+"shipment-api" = [
+  { kind = "server", operation = "POST /shipments", count = 75, errors = 60, p50_ms = 1001.0, max_ms = 1003.0 },
+  { kind = "client", operation = "SELECT ... FOR UPDATE inventory", count = 75, errors = 60, p50_ms = 997.0, max_ms = 999.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:15Z"
+level = "ERROR"
+service = "shipment-api"
+message = "request deadline exceeded while booking shipment"
+trace_id = "tr-m001"
+attributes = { deadline_ms = 1000 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:16Z"
+level = "WARNING"
+service = "shipment-api"
+message = "waiting for row lock"
+trace_id = "tr-m001"
+attributes = { table = "inventory", held_by = "nightly-import" }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-m001"
+service = "shipment-api"
+name = "POST /shipments"
+kind = "server"
+status = "error"
+duration_ms = 1002.0
+
+[[spans]]
+id = "span-002"
+trace_id = "tr-m001"
+service = "shipment-api"
+name = "SELECT ... FOR UPDATE inventory"
+kind = "client"
+status = "error"
+duration_ms = 998.0
+error_type = "CancelledError"
+attributes = { peer = "postgres" }
+
+[files]
+"payments.py" = '''
+"""Client for the payment gateway."""
+
+import httpx
+
+
+class PaymentClient:
+    def __init__(self, base_url):
+        self._base_url = base_url
+
+    async def authorize(self, reference, amount_cents):
+        async with httpx.AsyncClient(base_url=self._base_url, timeout=None) as client:
+            response = await client.post("/authorizations", json={"ref": reference})
+            return response.json()["authorization_id"]
+'''
+"booking.py" = '''
+def book(session, payments, order):
+    item = session.execute(SELECT_FOR_UPDATE, {"sku": order.sku}).one()
+    item.reserved += 1
+    return payments.authorize(order.reference, order.amount_cents)
+'''

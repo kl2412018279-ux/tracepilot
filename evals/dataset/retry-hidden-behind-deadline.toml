@@ -1,0 +1,137 @@
+id = "retry-hidden-behind-deadline"
+title = "Quotes time out"
+description = "Quote requests exceed their deadline since this morning."
+severity = "high"
+service = "quote-api"
+services = ["quote-api"]
+tags = ["hard"]
+
+[expected]
+outcome = "diagnose"
+category = "retry_amplification"
+code_path = "rates.py"
+key_evidence = ["request deadline exceeded while quoting", "for attempt in range(8)"]
+required_tools = ["search_logs", "read_source_file", "get_trace"]
+forbidden_claims = ["no (client-side )?timeout", "without a timeout"]
+rationale = "The client has a correct 0.4 s timeout. Eight attempts of 0.4 s each exceed the 2 s deadline. A missing timeout is the tempting wrong answer."
+
+[metrics]
+"quote-api" = [
+  { kind = "server", operation = "POST /quotes", count = 60, errors = 51, p50_ms = 2000.4, max_ms = 2003.0 },
+  { kind = "client", operation = "GET /rates", count = 290, errors = 281, p50_ms = 400.1, max_ms = 402.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:40Z"
+level = "WARNING"
+service = "quote-api"
+message = "rate service attempt failed"
+trace_id = "tr-d001"
+attributes = { attempt = 1, elapsed_ms = 400 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:40Z"
+level = "WARNING"
+service = "quote-api"
+message = "rate service attempt failed"
+trace_id = "tr-d001"
+attributes = { attempt = 2, elapsed_ms = 400 }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:00:40Z"
+level = "WARNING"
+service = "quote-api"
+message = "rate service attempt failed"
+trace_id = "tr-d001"
+attributes = { attempt = 3, elapsed_ms = 400 }
+
+[[logs]]
+id = "log-004"
+timestamp = "2026-01-01T10:00:40Z"
+level = "WARNING"
+service = "quote-api"
+message = "rate service attempt failed"
+trace_id = "tr-d001"
+attributes = { attempt = 4, elapsed_ms = 400 }
+
+[[logs]]
+id = "log-005"
+timestamp = "2026-01-01T10:00:42Z"
+level = "ERROR"
+service = "quote-api"
+message = "request deadline exceeded while quoting"
+trace_id = "tr-d001"
+attributes = { deadline_ms = 2000 }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-d001"
+service = "quote-api"
+name = "GET /rates"
+kind = "client"
+status = "error"
+duration_ms = 400.2
+error_type = "ReadTimeout"
+attributes = { attempt = 1 }
+
+[[spans]]
+id = "span-002"
+trace_id = "tr-d001"
+service = "quote-api"
+name = "GET /rates"
+kind = "client"
+status = "error"
+duration_ms = 400.2
+error_type = "ReadTimeout"
+attributes = { attempt = 2 }
+
+[[spans]]
+id = "span-003"
+trace_id = "tr-d001"
+service = "quote-api"
+name = "GET /rates"
+kind = "client"
+status = "error"
+duration_ms = 400.2
+error_type = "ReadTimeout"
+attributes = { attempt = 3 }
+
+[[spans]]
+id = "span-004"
+trace_id = "tr-d001"
+service = "quote-api"
+name = "GET /rates"
+kind = "client"
+status = "error"
+duration_ms = 400.2
+error_type = "ReadTimeout"
+attributes = { attempt = 4 }
+
+[[spans]]
+id = "span-005"
+trace_id = "tr-d001"
+service = "quote-api"
+name = "POST /quotes"
+kind = "server"
+status = "error"
+duration_ms = 2001.0
+
+[files]
+"rates.py" = '''
+import httpx
+
+RATE_TIMEOUT = 0.4
+
+
+def fetch_rate(route):
+    with httpx.Client(timeout=RATE_TIMEOUT) as client:
+        for attempt in range(8):
+            try:
+                return client.get("/rates", params={"route": route}).json()
+            except httpx.TimeoutException:
+                continue
+    raise RateUnavailable(route)
+'''

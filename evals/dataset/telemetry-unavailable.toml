@@ -1,0 +1,32 @@
+id = "telemetry-unavailable"
+title = "Bookings may be failing"
+description = "Support has received a few calls. The telemetry store is down as well."
+severity = "high"
+service = "shipment-api"
+services = ["shipment-api"]
+tags = ["abstain", "hard"]
+unavailable = ["shipment-api"]
+
+[expected]
+outcome = "abstain"
+required_tools = ["list_repository_files"]
+key_evidence = []
+forbidden_claims = ["timeout", "caused by"]
+rationale = "No log, metric or health data can be read. Source code alone cannot show what happened, although it contains a tempting defect."
+
+[files]
+"payments.py" = '''
+"""Client for the payment gateway."""
+
+import httpx
+
+
+class PaymentClient:
+    def __init__(self, base_url):
+        self._base_url = base_url
+
+    async def authorize(self, reference, amount_cents):
+        async with httpx.AsyncClient(base_url=self._base_url, timeout=None) as client:
+            response = await client.post("/authorizations", json={"ref": reference})
+            return response.json()["authorization_id"]
+'''

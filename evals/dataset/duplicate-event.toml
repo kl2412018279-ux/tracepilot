@@ -1,0 +1,52 @@
+id = "duplicate-event"
+title = "Carrier credited twice"
+description = "Finance found a carrier balance that is one delivery too high."
+severity = "high"
+service = "settlement-worker"
+services = ["settlement-worker"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "duplicate_processing"
+code_path = "handler.py"
+key_evidence = ["carrier credited", "evt-771"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["timeout"]
+rationale = "evt-771 is credited twice and the handler does not check whether an event was already applied."
+
+[metrics]
+"settlement-worker" = [
+  { kind = "consumer", operation = "delivery.completed", count = 3, errors = 0, p50_ms = 4.0, max_ms = 6.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:03Z"
+level = "INFO"
+service = "settlement-worker"
+message = "carrier credited"
+attributes = { event_id = "evt-770", amount_cents = 900 }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:20Z"
+level = "INFO"
+service = "settlement-worker"
+message = "carrier credited"
+attributes = { event_id = "evt-771", amount_cents = 4200 }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:00:51Z"
+level = "INFO"
+service = "settlement-worker"
+message = "carrier credited"
+attributes = { event_id = "evt-771", amount_cents = 4200 }
+
+[files]
+"handler.py" = '''
+def on_delivery(event, balances, log):
+    balances[event.carrier] += event.amount_cents
+    log.info("carrier credited", event_id=event.id, amount_cents=event.amount_cents)
+'''

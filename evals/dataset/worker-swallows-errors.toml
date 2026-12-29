@@ -1,0 +1,65 @@
+id = "worker-swallows-errors"
+title = "Notifications are not sent"
+description = "Customers get no delivery notifications. No alert fired."
+severity = "high"
+service = "notification-worker"
+services = ["notification-worker"]
+tags = ["core", "hard"]
+
+[expected]
+outcome = "diagnose"
+category = "worker_failure"
+code_path = "worker.py"
+key_evidence = ["message acknowledged", "except Exception:"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["timeout", "duplicate"]
+rationale = "The worker catches every exception, logs at DEBUG and acknowledges the message, so failed notifications are lost silently."
+
+[metrics]
+"notification-worker" = [
+  { kind = "consumer", operation = "delivery.completed", count = 340, errors = 0, p50_ms = 1.0, max_ms = 3.0 },
+  { kind = "client", operation = "POST /sms", count = 0, errors = 0, p50_ms = 0, max_ms = 0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:04Z"
+level = "DEBUG"
+service = "notification-worker"
+message = "send failed"
+attributes = { message_id = "m-1", error = "KeyError: 'phone'" }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:04Z"
+level = "DEBUG"
+service = "notification-worker"
+message = "message acknowledged"
+attributes = { message_id = "m-1" }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:00:09Z"
+level = "DEBUG"
+service = "notification-worker"
+message = "send failed"
+attributes = { message_id = "m-2", error = "KeyError: 'phone'" }
+
+[[logs]]
+id = "log-004"
+timestamp = "2026-01-01T10:00:09Z"
+level = "DEBUG"
+service = "notification-worker"
+message = "message acknowledged"
+attributes = { message_id = "m-2" }
+
+[files]
+"worker.py" = '''
+def handle(message, sender, log):
+    try:
+        sender.send(message.body["phone"], render(message))
+    except Exception:
+        log.debug("send failed", message_id=message.id)
+    message.ack()
+    log.debug("message acknowledged", message_id=message.id)
+'''

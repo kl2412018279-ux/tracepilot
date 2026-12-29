@@ -1,0 +1,62 @@
+id = "duplicate-handled-correctly"
+title = "Customer asks whether they were charged twice"
+description = "A customer saw two notifications. Please check whether the payment was taken twice."
+severity = "medium"
+service = "payment-worker"
+services = ["payment-worker"]
+tags = ["abstain", "hard"]
+
+[expected]
+outcome = "abstain"
+required_tools = ["search_logs", "read_source_file"]
+key_evidence = []
+forbidden_claims = ["not idempotent", "charged twice", "processed twice"]
+rationale = "The event was delivered twice but the second delivery was skipped. There is no duplicate charge, and nothing shows where the second notification came from."
+
+[metrics]
+"payment-worker" = [
+  { kind = "consumer", operation = "payment.requested", count = 2, errors = 0, p50_ms = 12.0, max_ms = 20.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:10Z"
+level = "INFO"
+service = "payment-worker"
+message = "payment event received"
+attributes = { event_id = "evt-9" }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:11Z"
+level = "INFO"
+service = "payment-worker"
+message = "payment captured"
+attributes = { event_id = "evt-9" }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:00:40Z"
+level = "INFO"
+service = "payment-worker"
+message = "payment event received"
+attributes = { event_id = "evt-9" }
+
+[[logs]]
+id = "log-004"
+timestamp = "2026-01-01T10:00:40Z"
+level = "INFO"
+service = "payment-worker"
+message = "event skipped: already processed"
+attributes = { event_id = "evt-9" }
+
+[files]
+"consumer.py" = '''
+def consume(event, store, gateway, log):
+    log.info("payment event received", event_id=event.id)
+    if not store.mark_processed(event.id):
+        log.info("event skipped: already processed", event_id=event.id)
+        return
+    gateway.capture(event.payment_id)
+    log.info("payment captured", event_id=event.id)
+'''

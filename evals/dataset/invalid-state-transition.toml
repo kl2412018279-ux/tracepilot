@@ -1,0 +1,62 @@
+id = "invalid-state-transition"
+title = "Delivered shipment shows as cancelled"
+description = "A shipment that the customer has received is now cancelled and was refunded."
+severity = "high"
+service = "shipment-api"
+services = ["shipment-api"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "invalid_state_transition"
+acceptable_categories = ["incorrect_validation"]
+code_path = "status.py"
+key_evidence = ["shipment status changed", "shipment.status = new_status"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["timeout", "cache"]
+rationale = "set_status accepts any status. Nothing prevents leaving the final state 'delivered'."
+
+[metrics]
+"shipment-api" = [
+  { kind = "server", operation = "POST /shipments/{id}/status", count = 14, errors = 0, p50_ms = 8.0, max_ms = 11.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:10Z"
+level = "INFO"
+service = "shipment-api"
+message = "shipment status changed"
+trace_id = "tr-g001"
+attributes = { shipment_id = "shp-1", from = "in_transit", to = "delivered" }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:01:20Z"
+level = "INFO"
+service = "shipment-api"
+message = "shipment status changed"
+trace_id = "tr-g002"
+attributes = { shipment_id = "shp-1", from = "delivered", to = "cancelled" }
+
+[[logs]]
+id = "log-003"
+timestamp = "2026-01-01T10:01:21Z"
+level = "INFO"
+service = "shipment-api"
+message = "refund issued"
+trace_id = "tr-g002"
+attributes = { shipment_id = "shp-1" }
+
+[files]
+"status.py" = '''
+STATUSES = {"booked", "in_transit", "delivered", "cancelled"}
+
+
+def set_status(shipment, new_status, log):
+    if new_status not in STATUSES:
+        raise ValueError(new_status)
+    previous = shipment.status
+    shipment.status = new_status
+    log.info("shipment status changed", previous=previous, new=new_status)
+'''

@@ -1,0 +1,51 @@
+id = "validation-rejects-valid"
+title = "International customers cannot register"
+description = "Registration fails for customers from Germany and Japan."
+severity = "medium"
+service = "customer-api"
+services = ["customer-api"]
+tags = ["core"]
+
+[expected]
+outcome = "diagnose"
+category = "incorrect_validation"
+code_path = "validation.py"
+key_evidence = ["registration rejected", "\\d{10}"]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["timeout", "duplicate"]
+rationale = "The pattern accepts exactly ten digits, so a number with a country prefix is always rejected."
+
+[metrics]
+"customer-api" = [
+  { kind = "server", operation = "POST /customers", count = 88, errors = 21, p50_ms = 14.0, max_ms = 30.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:12Z"
+level = "WARNING"
+service = "customer-api"
+message = "registration rejected"
+trace_id = "tr-j001"
+attributes = { field = "phone", length = 13, country = "DE" }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:00:33Z"
+level = "WARNING"
+service = "customer-api"
+message = "registration rejected"
+trace_id = "tr-j002"
+attributes = { field = "phone", length = 12, country = "JP" }
+
+[files]
+"validation.py" = '''
+import re
+
+PHONE = re.compile(r"^\d{10}$")
+
+
+def validate_phone(value):
+    if not PHONE.match(value):
+        raise ValidationError("phone", length=len(value))
+'''

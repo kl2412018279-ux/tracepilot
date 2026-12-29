@@ -1,0 +1,64 @@
+id = "healthy-window"
+title = "Customer says the site was slow"
+description = "One customer reports that booking felt slow this morning."
+severity = "low"
+service = "shipment-api"
+services = ["shipment-api"]
+tags = ["abstain"]
+
+[expected]
+outcome = "abstain"
+required_tools = ["search_logs", "get_service_metrics"]
+key_evidence = []
+forbidden_claims = ["caused by", "timeout", "outage"]
+rationale = "Traffic, latency and errors are normal. There is no evidence of a fault."
+
+[health]
+"shipment-api" = "ok"
+
+[metrics]
+"shipment-api" = [
+  { kind = "server", operation = "POST /shipments", count = 310, errors = 0, p50_ms = 41.0, max_ms = 88.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:20Z"
+level = "INFO"
+service = "shipment-api"
+message = "shipment booked"
+trace_id = "tr-k001"
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:01:00Z"
+level = "INFO"
+service = "shipment-api"
+message = "shipment booked"
+trace_id = "tr-k002"
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-k001"
+service = "shipment-api"
+name = "POST /shipments"
+kind = "server"
+status = "ok"
+duration_ms = 42.0
+
+[files]
+"payments.py" = '''
+"""Client for the payment gateway."""
+
+import httpx
+
+
+class PaymentClient:
+    def __init__(self, base_url):
+        self._base_url = base_url
+
+    async def authorize(self, reference, amount_cents):
+        async with httpx.AsyncClient(base_url=self._base_url, timeout=0.5) as client:
+            response = await client.post("/authorizations", json={"ref": reference})
+            return response.json()["authorization_id"]
+'''

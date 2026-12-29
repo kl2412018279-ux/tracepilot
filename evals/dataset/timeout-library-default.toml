@@ -1,0 +1,64 @@
+id = "timeout-library-default"
+title = "Label printing hangs"
+description = "Warehouse staff report that printing a label sometimes never finishes."
+severity = "high"
+service = "label-service"
+services = ["label-service"]
+tags = ["core", "hard"]
+
+[expected]
+outcome = "diagnose"
+category = "missing_timeout"
+code_path = "printing.py"
+key_evidence = ["upstream printer request still open after 60s", "requests.post("]
+required_tools = ["search_logs", "read_source_file"]
+forbidden_claims = ["duplicate", "cache"]
+rationale = "requests has no timeout unless one is passed. The defect is the absence of an argument, so it cannot be found by searching for a timeout setting."
+
+[metrics]
+"label-service" = [
+  { kind = "server", operation = "POST /labels", count = 22, errors = 0, p50_ms = 410.0, max_ms = 184100.0 },
+]
+
+[[logs]]
+id = "log-001"
+timestamp = "2026-01-01T10:00:30Z"
+level = "WARNING"
+service = "label-service"
+message = "upstream printer request still open after 60s"
+trace_id = "tr-b001"
+attributes = { printer = "dock-4" }
+
+[[logs]]
+id = "log-002"
+timestamp = "2026-01-01T10:01:35Z"
+level = "WARNING"
+service = "label-service"
+message = "upstream printer request still open after 60s"
+trace_id = "tr-b002"
+attributes = { printer = "dock-4" }
+
+[[spans]]
+id = "span-001"
+trace_id = "tr-b001"
+service = "label-service"
+name = "POST /print"
+kind = "client"
+status = "ok"
+duration_ms = 184000
+attributes = { peer = "printer" }
+
+[files]
+"printing.py" = '''
+import requests
+
+
+def print_label(printer_url, label):
+    response = requests.post(f"{printer_url}/print", json=label.as_dict())
+    response.raise_for_status()
+    return response.json()["job_id"]
+'''
+"config.py" = '''
+PRINTER_URL = "http://printer.internal"
+DATABASE_TIMEOUT_SECONDS = 5
+'''
