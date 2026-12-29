@@ -174,3 +174,17 @@ def test_correlation_id_is_echoed_only_if_well_formed(client):
     assert ok.headers["x-correlation-id"] == "abc-123"
     bad = client.get("/health", headers={"x-correlation-id": "a b;c"})
     assert bad.headers["x-correlation-id"] != "a b;c"
+
+
+def test_ollama_needs_a_model_name(responder, settings):
+    listed = {p["name"]: p for p in responder.get("/settings")["providers"]}
+    assert listed["ollama"]["configured"] is False
+    settings.ollama_model = "some-model"
+    listed = {p["name"]: p for p in responder.get("/settings")["providers"]}
+    assert listed["ollama"] == {
+        "name": "ollama",
+        "model": "some-model",
+        "configured": True,
+        "is_default": False,
+        "is_ai": True,
+    }

@@ -9,7 +9,7 @@ flowchart LR
   web -->|bearer token| api[FastAPI]
   api --> db[(PostgreSQL:<br/>state, evidence, jobs, audit)]
   worker[Worker] --> db
-  worker -->|rules, or Anthropic API| provider[Model provider]
+  worker -->|rules, Ollama or Anthropic| provider[Model provider]
   worker -->|read-only tools| demo[FreightFlow telemetry and source]
   validator[Validator, opt-in] --> db
   validator --> sandbox[Disposable containers<br/>without network]
@@ -24,7 +24,7 @@ flowchart LR
 | `jobs` | Queue in PostgreSQL and the worker process |
 | `investigation` | The loop, findings contract, grounding check, lifecycle |
 | `tools` | What a model can request, and where the data comes from |
-| `providers` | Vendor-neutral interface, Anthropic adapter, rule-based provider, retries and budgets |
+| `providers` | Vendor-neutral interface, Anthropic and Ollama adapters, rule-based provider, retries and budgets |
 | `patching` | Patch contract and policy, sandbox, validation, approval |
 | `evals` | Dataset, runner, scoring, reports |
 | `demo` | Synthetic users and scenarios |

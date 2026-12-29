@@ -30,11 +30,15 @@ class Settings(BaseSettings):
     freightflow_repo: Path = REPO_ROOT / "demo" / "freightflow"
 
     # --- Model provider ---
-    provider: Literal["deterministic", "anthropic"] = "deterministic"
+    provider: Literal["deterministic", "anthropic", "ollama"] = "deterministic"
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str | None = None
     anthropic_base_url: str = "https://api.anthropic.com"
     anthropic_effort: Literal["low", "medium", "high"] | None = None
+    # Any model that Ollama lists with the "tools" capability.
+    ollama_model: str | None = None
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_context_tokens: int = Field(default=16_384, ge=2_048)
     # Cost is only reported when both prices are configured (USD per million tokens).
     price_input_per_mtok: float | None = Field(default=None, ge=0)
     price_output_per_mtok: float | None = Field(default=None, ge=0)

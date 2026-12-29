@@ -64,7 +64,7 @@ class ModelCaller:
         self._prompt_version = prompt_version
         self._max_attempts = max_attempts
         self._backoff = backoff_seconds
-        self._pricing = pricing
+        self._pricing = pricing if provider.billed else None
         self._seconds_left = seconds_left
         self._sleep = sleep
 

@@ -66,5 +66,7 @@ class ProviderError(Exception):
 class ModelProvider(Protocol):
     name: str
     model: str
+    # Whether calls cost money. Configured prices apply only then.
+    billed: bool
 
     def complete(self, request: ModelRequest) -> ModelResponse: ...

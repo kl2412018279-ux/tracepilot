@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tracepilot import db
 from tracepilot.config import get_settings
+from tracepilot.errors import Conflict
 from tracepilot.evals.dataset import load_dataset
 from tracepilot.evals.report import render, render_comparison
 from tracepilot.evals.runner import CostLimitReached, export, run_evaluation
@@ -15,15 +16,19 @@ from tracepilot.logs import configure_logging
 from tracepilot.models import EvaluationRun
 from tracepilot.providers.factory import build_provider
 
+PROVIDERS = ["deterministic", "anthropic", "ollama"]
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m tracepilot.evals", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run the dataset and store the results")
-    run.add_argument("--provider", choices=["deterministic", "anthropic"], default="deterministic")
+    run.add_argument("--provider", choices=PROVIDERS, default="deterministic")
     run.add_argument("--case", action="append", help="run only this case (repeatable)")
     run.add_argument(
-        "--max-run-cost-usd", type=float, help="stop the whole run at this cost; required for AI"
+        "--max-run-cost-usd",
+        type=float,
+        help="cost limit of the whole run; required for paid AI",
     )
     run.add_argument("--json", type=Path, help="write machine-readable results")
     run.add_argument("--report", type=Path, help="write a Markdown report")
@@ -49,12 +54,17 @@ def main() -> int:
         if arguments.baseline:
             parser.error("--baseline needs the full dataset")
     limit = arguments.max_run_cost_usd
-    if arguments.provider != "deterministic" and limit is None:
+    try:
+        provider = build_provider(arguments.provider, settings)
+    except Conflict as exc:
+        parser.error(exc.message)
+    if provider.billed and limit is None:
         parser.error("this provider costs money: --max-run-cost-usd is required")
+    if limit is not None and not provider.billed:
+        parser.error("this provider is free; leave out --max-run-cost-usd")
     if limit is not None and (limit <= 0 or settings.pricing() is None):
         parser.error("--max-run-cost-usd must be positive and needs both price settings")
     try:
-        provider = build_provider(arguments.provider, settings)
         run_id = run_evaluation(dataset, provider, settings, limit)
     except CostLimitReached as exc:
         print(exc)

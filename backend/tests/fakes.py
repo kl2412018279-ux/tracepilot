@@ -12,6 +12,7 @@ class ScriptedProvider:
 
     name = "scripted"
     model = "scripted-1"
+    billed = True
 
     def __init__(self, *steps: Step, repeat_last: bool = False) -> None:
         self._steps = list(steps)

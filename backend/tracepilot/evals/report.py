@@ -28,6 +28,8 @@ def render(run: dict[str, Any]) -> str:
         f"- Prompt version: {run['prompt_version']}",
         "",
     ]
+    if digest := run["parameters"].get("model_digest"):
+        lines[-1:] = [f"- Model weights: `{digest[:12]}`", ""]
     if run["provider"] == "deterministic":
         lines += [_RULES_NOTE]
     lines += [

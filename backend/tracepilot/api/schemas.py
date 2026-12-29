@@ -89,7 +89,7 @@ class IncidentUpdate(Request):
 
 
 class InvestigationCreate(Request):
-    provider: Literal["deterministic", "anthropic"] | None = Field(
+    provider: Literal["deterministic", "anthropic", "ollama"] | None = Field(
         default=None, description="Defaults to the server's configured provider"
     )
 

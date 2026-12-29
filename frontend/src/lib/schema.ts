@@ -858,7 +858,7 @@ export interface components {
              * Provider
              * @description Defaults to the server's configured provider
              */
-            provider?: ("deterministic" | "anthropic") | null;
+            provider?: ("deterministic" | "anthropic" | "ollama") | null;
         };
         /** InvestigationDetail */
         InvestigationDetail: {
