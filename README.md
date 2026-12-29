@@ -81,3 +81,7 @@ make check
 ```
 
 `make help` lists all commands. Contributors and coding agents start with [CLAUDE.md](CLAUDE.md).
+
+## Licence
+
+[MIT](LICENSE)

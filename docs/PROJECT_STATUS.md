@@ -21,7 +21,7 @@ needs an API key and a budget.
 | Browser journey, sandbox | `make up-validation`, then `--grep sandbox:` | 1 passed |
 | Rule-based evaluation against its baseline | `make eval-check` | 10/17 cases, no regression |
 | Known vulnerabilities | `pip-audit`, `npm audit` | None reported |
-| Workflow syntax | `actionlint` | No findings |
+| CI on GitHub | [first run](https://github.com/kl2412018279-ux/tracepilot/actions/runs/52455683518) of all three jobs | Passed |
 
 The images were built behind a corporate-style proxy, using copies of the public base images that
 additionally trust its certificate. The Dockerfiles themselves were not changed for this.
@@ -29,7 +29,6 @@ additionally trust its certificate. The Dockerfiles themselves were not changed 
 ## Partial or unverified
 
 - The Anthropic adapter has never called the live API. No AI quality, cost or latency is known.
-- The CI workflow has not run on GitHub.
 - Not tested: load, macOS, Windows, browsers other than Chromium.
 
 ## Known limitations

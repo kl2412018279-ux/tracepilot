@@ -55,6 +55,7 @@ Run on the date above; details in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - Second-person approval, bound to content, in code and in the database
 - Evaluation runs, reports and regression detection
 - Quick start from a fresh clone
+- The CI workflow [on GitHub](https://github.com/kl2412018279-ux/tracepilot/actions/runs/52455683518)
 
 ## 6. Partially implemented
 
@@ -66,7 +67,6 @@ Run on the date above; details in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 ## 7. Unverified
 
 - Everything about the live Anthropic API: schema acceptance, quality, cost, latency
-- The GitHub Actions workflow on GitHub. Its commands were run locally
 - Behaviour under load, on Windows or macOS, or in browsers other than Chromium
 - Whether TracePilot saves an engineer any time
 
@@ -81,9 +81,9 @@ Run on the date above; details in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## 9. Smallest changes before a public release
 
-1. Choose a licence. Without one, nobody may legally reuse the code.
-2. Let CI run once on GitHub and fix what differs.
-3. Get a private contact for security reports, or enable private vulnerability reporting.
+1. Choose a licence. **Done:** MIT.
+2. Let CI run once on GitHub and fix what differs. **Done:** it passed without changes.
+3. Get a private contact for security reports, or enable private vulnerability reporting. **Open.**
 
 A first measured AI baseline is not required for a release as long as the README keeps saying that
 there is none. It is required before calling the project "AI-powered" without qualification.
