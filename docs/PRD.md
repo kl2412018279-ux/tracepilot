@@ -26,8 +26,8 @@ than it saves. TracePilot therefore treats the evidence, not the explanation, as
 | 6 | Show failures (provider, tools, budget, deadline) as such, with the evidence kept | Done |
 | 7 | Propose a patch with a regression test; validate it in isolation or not at all | Done |
 | 8 | A second person decides; everything is audited | Done |
-| 9 | Measure quality on versioned cases, including against a baseline | Done; no AI model measured yet |
-| 10 | Use a real AI provider | Implemented, never run against the live API |
+| 9 | Measure quality on versioned cases, including against a baseline | Done; no AI baseline yet |
+| 10 | Use a real AI provider | Ollama works in a small trial; Anthropic never run against the live API |
 | 11 | Open a pull request for an approved patch | Not started |
 
 ## Not goals

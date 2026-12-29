@@ -9,8 +9,9 @@ prepare a patch, test it in an isolated container, and hand it to a second perso
 ![An investigation with quoted evidence](docs/images/investigation.png)
 
 > **Status:** a portfolio project that runs locally on synthetic data. The default provider follows
-> fixed rules and **is not AI**. An Anthropic adapter exists, but it has only been tested against
-> simulated responses, never against the live API. See [project status](docs/PROJECT_STATUS.md).
+> fixed rules and **is not AI**. Free local models [through Ollama](docs/OLLAMA.md) work technically,
+> but only a very small one was tried, on three cases, and it solved one. The Anthropic adapter has
+> only been tested against simulated responses. See [project status](docs/PROJECT_STATUS.md).
 
 ## Quick start
 
