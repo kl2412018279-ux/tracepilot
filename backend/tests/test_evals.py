@@ -5,15 +5,18 @@ import json
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from tests.fakes import ABSTAIN, ScriptedProvider, findings, reply
 from tracepilot import db
 from tracepilot.config import REPO_ROOT
+from tracepilot.enums import FailureCategory
 from tracepilot.evals.dataset import Case, load_dataset
 from tracepilot.evals.report import render
-from tracepilot.evals.runner import export, run_evaluation
+from tracepilot.evals.runner import CostLimitReached, export, run_evaluation
 from tracepilot.evals.scoring import QUALITY_METRICS, aggregate, compare, has_regression
 from tracepilot.models import EvaluationRun
+from tracepilot.providers.base import ProviderError, Usage
 from tracepilot.providers.deterministic import DeterministicProvider
 
 BASELINE = json.loads((REPO_ROOT / "evals/baselines/deterministic.json").read_text())
@@ -114,6 +117,34 @@ def test_failed_runs_stay_in_the_denominator(dataset, settings):
     assert result["metrics"]["completion_rate"]["value"] == 0.0
     assert result["metrics"]["root_cause_accuracy"]["denominator"] == 1
     assert result["metrics"]["evidence_reference_validity"]["value"] is None
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [reply(ABSTAIN, usage=Usage(1_000_000, 0))],
+        [reply(("list_repository_files", {}), usage=Usage(1_000_000, 0))],
+        [ProviderError(FailureCategory.PROVIDER_TIMEOUT, "cut off", retryable=False)],
+    ],
+    ids=["between cases", "inside a case", "calls without reported usage"],
+)
+def test_a_run_stops_at_its_own_cost_limit(dataset, settings, steps):
+    """The limit per investigation alone would allow 17 times the amount."""
+    settings.price_input_per_mtok = 1.0
+    settings.price_output_per_mtok = 1_000_000 / settings.max_output_tokens
+    provider = ScriptedProvider(*steps, repeat_last=True)
+    with pytest.raises(CostLimitReached):
+        run_evaluation(dataset, provider, settings, max_run_cost_usd=2.0)
+    assert len(provider.requests) == 2
+    with db.transaction() as session:
+        run = session.scalars(select(EvaluationRun)).one()
+        assert run.metrics is None
+        assert run.finished_at is None
+
+
+def test_a_cost_limit_without_prices_is_refused(dataset, settings):
+    with pytest.raises(ValueError, match="price"):
+        run_evaluation(dataset, DeterministicProvider(), settings, max_run_cost_usd=2.0)
 
 
 def test_comparison_detects_regressions_in_the_right_direction():

@@ -26,6 +26,7 @@ None open. None found.
 | Code under test shares a container with pytest and could fake a pass | Open, documented. A fix needs a separate process that observes the behaviour from outside |
 | The validator's Docker socket is equivalent to root on the host | Open, documented, off by default |
 | A validation waits for ever if the server allows it but no validator runs, and this blocks the review | Open, in troubleshooting |
+| The cost limit applied per investigation, so an evaluation of 17 cases could cost 17 times as much | **Fixed** after the review. `test_a_run_stops_at_its_own_cost_limit` |
 | Limits are checked before a call, so one call can overshoot; calls that time out report no usage | Open, documented |
 | Cases, rules and prompts have the same author, and there are only 17 cases | Open, documented |
 | Tokens never expire, and there is no Content-Security-Policy or rate limit | Open; acceptable only for local use |

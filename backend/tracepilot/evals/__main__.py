@@ -9,7 +9,7 @@ from tracepilot import db
 from tracepilot.config import get_settings
 from tracepilot.evals.dataset import load_dataset
 from tracepilot.evals.report import render, render_comparison
-from tracepilot.evals.runner import export, run_evaluation
+from tracepilot.evals.runner import CostLimitReached, export, run_evaluation
 from tracepilot.evals.scoring import compare, has_regression
 from tracepilot.logs import configure_logging
 from tracepilot.models import EvaluationRun
@@ -22,6 +22,9 @@ def main() -> int:
     run = commands.add_parser("run", help="run the dataset and store the results")
     run.add_argument("--provider", choices=["deterministic", "anthropic"], default="deterministic")
     run.add_argument("--case", action="append", help="run only this case (repeatable)")
+    run.add_argument(
+        "--max-run-cost-usd", type=float, help="stop the whole run at this cost; required for AI"
+    )
     run.add_argument("--json", type=Path, help="write machine-readable results")
     run.add_argument("--report", type=Path, help="write a Markdown report")
     run.add_argument("--baseline", type=Path, help="fail if results are worse than this file")
@@ -45,7 +48,17 @@ def main() -> int:
             parser.error("unknown case id")
         if arguments.baseline:
             parser.error("--baseline needs the full dataset")
-    run_id = run_evaluation(dataset, build_provider(arguments.provider, settings), settings)
+    limit = arguments.max_run_cost_usd
+    if arguments.provider != "deterministic" and limit is None:
+        parser.error("this provider costs money: --max-run-cost-usd is required")
+    if limit is not None and (limit <= 0 or settings.pricing() is None):
+        parser.error("--max-run-cost-usd must be positive and needs both price settings")
+    try:
+        provider = build_provider(arguments.provider, settings)
+        run_id = run_evaluation(dataset, provider, settings, limit)
+    except CostLimitReached as exc:
+        print(exc)
+        return 1
     with db.transaction() as session:
         result = export(session.get_one(EvaluationRun, run_id))
     report = render(result)

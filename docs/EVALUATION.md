@@ -84,6 +84,15 @@ cd backend && uv run python -m tracepilot.evals run \
   --json ../evals/baselines/deterministic.json --report ../evals/reports/deterministic.md
 ```
 
-To evaluate the Anthropic provider, configure `.env` including prices and a cost limit, start with
-`docker compose exec api python -m tracepilot.evals run --provider anthropic --case healthy-window`,
-and expect real charges.
+To evaluate the Anthropic provider, configure `.env` including both prices, start with one case, and
+expect real charges:
+
+```bash
+docker compose exec api python -m tracepilot.evals run \
+  --provider anthropic --case healthy-window --max-run-cost-usd 0.50
+```
+
+The limit is required and covers the whole run, unlike `TRACEPILOT_MAX_COST_USD`, which covers one
+investigation. It is checked before each call, so the last call can exceed it. Calls that were cut
+off are added after each case, at the price of their maximum output. A run that hits the limit stays unfinished
+and has no metrics.
